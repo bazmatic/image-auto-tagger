@@ -70,11 +70,18 @@ npm start -- -i /path/to/input/folder -o /path/to/output/folder
 npm start -- -i ./images -o ./output -l 150
 ```
 
+### Exclude Specific Terms
+
+```bash
+npm start -- -i ./images -o ./output -a "facial mole" hair scar
+```
+
 ### Options
 
 - `-i, --input <path>`: Input folder containing images (required)
 - `-o, --output <path>`: Output folder for renamed images and description files (required)
 - `-l, --length <number>`: Preferred length of description in characters (default: 200)
+- `-a, --avoid <term...>`: Space-separated list of terms the description must not mention
 
 ### Supported Image Formats
 

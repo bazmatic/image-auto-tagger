@@ -1,5 +1,5 @@
-import dotenv from 'dotenv';
-import { readFileSync } from 'fs';
+import dotenv from "dotenv";
+import { readFileSync } from "fs";
 
 dotenv.config();
 
@@ -28,7 +28,7 @@ export class OllamaClient {
 
   constructor() {
     // Default to localhost, but support cloud via environment variable
-    this.host = process.env.OLLAMA_HOST || 'http://localhost:11434';
+    this.host = process.env.OLLAMA_HOST || "http://localhost:11434";
     this.apiKey = process.env.OLLAMA_API_KEY;
   }
 
@@ -37,7 +37,7 @@ export class OllamaClient {
    */
   private encodeImage(imagePath: string): string {
     const imageBuffer = readFileSync(imagePath);
-    return imageBuffer.toString('base64');
+    return imageBuffer.toString("base64");
   }
 
   /**
@@ -45,34 +45,35 @@ export class OllamaClient {
    */
   async generateImageDescription(
     imagePath: string,
-    preferredLength: number
+    preferredLength: number,
+    avoidTerms: string[]
   ): Promise<string> {
     const base64Image = this.encodeImage(imagePath);
 
-    // Calculate approximate tokens for desired length (rough estimate: 1 token ≈ 4 characters)
-    const approximateTokens = Math.ceil(preferredLength / 4);
+    const avoidInstruction =
+      avoidTerms.length > 0
+        ? `Avoid mentioning the following: ${avoidTerms.join(", ")}.`
+        : "";
 
     const requestBody: GenerateRequest = {
-      model: process.env.OLLAMA_MODEL || 'llama3.2-vision',
-      prompt: `Describe this image in approximately ${preferredLength} characters. Be concise and accurate.`,
+      model: process.env.OLLAMA_MODEL || "llama3.2-vision",
+      prompt:
+        `Provide a complete description of this image in approximately ${preferredLength} characters. Be concise and accurate. Ensure the description is complete and not cut off. ${avoidInstruction}`.trim(),
       images: [base64Image],
       stream: false,
-      options: {
-        num_predict: approximateTokens,
-      },
     };
 
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
+      "Content-Type": "application/json",
     };
 
     if (this.apiKey) {
-      headers['Authorization'] = `Bearer ${this.apiKey}`;
+      headers["Authorization"] = `Bearer ${this.apiKey}`;
     }
 
     try {
       const response = await fetch(`${this.host}/api/generate`, {
-        method: 'POST',
+        method: "POST",
         headers,
         body: JSON.stringify(requestBody),
       });
@@ -86,12 +87,12 @@ export class OllamaClient {
 
       const payload = (await response.json()) as Partial<GenerateResponse>;
 
-      if (typeof payload.response !== 'string') {
-        throw new Error('Ollama response missing description text');
+      if (typeof payload.response !== "string") {
+        throw new Error("Ollama response missing description text");
       }
 
       if (!payload.done) {
-        throw new Error('Ollama response incomplete');
+        throw new Error("Ollama response incomplete");
       }
 
       const data: GenerateResponse = {
@@ -102,13 +103,31 @@ export class OllamaClient {
         done_reason: payload.done_reason,
       };
 
+      // Warn if response was truncated
+      if (data.done_reason === "length") {
+        console.warn(
+          `  ⚠️  Warning: Description may be truncated due to length limit`
+        );
+      }
+
       return data.response.trim();
     } catch (error) {
+      if (error instanceof TypeError && error.message.includes("fetch")) {
+        const originalError = error.cause || error;
+        throw new Error(
+          `Network error connecting to Ollama: ${
+            originalError instanceof Error
+              ? originalError.message
+              : String(originalError)
+          }`
+        );
+      }
       if (error instanceof Error) {
-        throw new Error(`Failed to generate image description: ${error.message}`);
+        throw new Error(
+          `Failed to generate image description: ${error.message}`
+        );
       }
       throw error;
     }
   }
 }
-

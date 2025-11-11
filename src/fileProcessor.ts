@@ -1,17 +1,17 @@
-import { readdir, mkdir, copyFile, writeFile, stat } from 'fs/promises';
-import { join, extname, basename } from 'path';
-import { OllamaClient } from './ollamaClient.js';
+import { readdir, mkdir, copyFile, writeFile, stat } from "fs/promises";
+import { join, extname, basename } from "path";
+import { OllamaClient } from "./ollamaClient.js";
 
 const IMAGE_EXTENSIONS = new Set([
-  '.jpg',
-  '.jpeg',
-  '.png',
-  '.gif',
-  '.bmp',
-  '.webp',
-  '.tiff',
-  '.tif',
-  '.svg',
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".gif",
+  ".bmp",
+  ".webp",
+  ".tiff",
+  ".tif",
+  ".svg",
 ]);
 
 export class FileProcessor {
@@ -55,7 +55,8 @@ export class FileProcessor {
     imagePath: string,
     outputDir: string,
     index: number,
-    preferredLength: number
+    preferredLength: number,
+    avoidTerms: string[]
   ): Promise<void> {
     const ext = extname(imagePath);
     const numericName = `${index}${ext}`;
@@ -69,11 +70,12 @@ export class FileProcessor {
     console.log(`Processing ${basename(imagePath)}...`);
     const description = await this.ollamaClient.generateImageDescription(
       imagePath,
-      preferredLength
+      preferredLength,
+      avoidTerms
     );
 
     // Write description to text file
-    await writeFile(outputTextPath, description, 'utf-8');
+    await writeFile(outputTextPath, description, "utf-8");
     console.log(`  → ${numericName} and ${index}.txt created`);
   }
 
@@ -83,7 +85,8 @@ export class FileProcessor {
   async processImages(
     inputDir: string,
     outputDir: string,
-    preferredLength: number
+    preferredLength: number,
+    avoidTerms: string[]
   ): Promise<void> {
     // Ensure output directory exists
     await mkdir(outputDir, { recursive: true });
@@ -92,7 +95,7 @@ export class FileProcessor {
     const imageFiles = await this.getImageFiles(inputDir);
 
     if (imageFiles.length === 0) {
-      console.log('No image files found in the input directory.');
+      console.log("No image files found in the input directory.");
       return;
     }
 
@@ -101,10 +104,15 @@ export class FileProcessor {
     // Process each image
     for (let i = 0; i < imageFiles.length; i++) {
       const index = i + 1; // Start numbering from 1
-      await this.processImage(imageFiles[i], outputDir, index, preferredLength);
+      await this.processImage(
+        imageFiles[i],
+        outputDir,
+        index,
+        preferredLength,
+        avoidTerms
+      );
     }
 
     console.log(`\nCompleted processing ${imageFiles.length} image(s).`);
   }
 }
-
